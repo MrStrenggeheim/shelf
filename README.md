@@ -1,6 +1,7 @@
-# Shelf
+<p align="center"><img src="frontend/public/favicon.svg" alt="" width="80" height="80"></p>
+<h1 align="center">Shelf</h1>
+<p align="center">A local-first Markdown knowledge browser and editor for Basic Memory.</p>
 
-Shelf is a local-first Markdown knowledge browser and editor for Basic Memory.
 Read linked notes, search across your library, and edit pages in a browser while keeping the files in a directory you control.
 The browser and the `kb` command use the same checks for metadata, links and page structure.
 
