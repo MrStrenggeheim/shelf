@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-kb"
+version = "0.9.21"
+description = "Shelf Markdown knowledge browser, editor and shared CLI checker for Basic Memory"
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<1",
+  "PyYAML>=6,<7", "markdown-it-py>=4,<5", "mdit-py-plugins>=0.4,<1",
+  "bleach>=6,<7", "mcp>=2,<3", "watchfiles>=1,<2",
+]
+
+[project.scripts]
+kb = "kb.cli:main"
+
+[project.urls]
+Repository = "https://github.com/MrStrenggeheim/shelf"
+Issues = "https://github.com/MrStrenggeheim/shelf/issues"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src/kb", "frontend", "docs", "deploy", "scripts", "tests", "uv.lock"]
+exclude = ["frontend/node_modules", "frontend/test-results", "frontend/playwright-report"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"src/kb/static" = "src/kb/static"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kb"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/kb/static" = "kb/static"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

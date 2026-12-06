@@ -1,0 +1,20 @@
+[Unit]
+Description=Shelf knowledge browser and shared checks
+After=basic-memory.service
+Wants=basic-memory.service
+
+[Service]
+WorkingDirectory=%h/shelf-notes
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment=KB_ROOT=%h/shelf-notes
+Environment=BASIC_MEMORY_AUTO_UPDATE=false
+Environment=BASIC_MEMORY_SEMANTIC_EMBEDDING_THREADS=2
+Environment=OMP_NUM_THREADS=2
+ExecStart=%h/.local/bin/kb serve --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

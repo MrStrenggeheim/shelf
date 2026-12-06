@@ -1,0 +1,51 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.12'
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test backend
+        run: uv run --locked pytest
+
+      - name: Test frontend in Chromium
+        working-directory: frontend
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          npm test -- --browser=chromium --workers=2
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Verify distributions
+        run: |
+          unpack="$RUNNER_TEMP/shelf-wheel"
+          unzip -q dist/*.whl -d "$unpack"
+          test -s "$unpack/kb/static/index.html"
+          compgen -G "$unpack/kb/static/assets/*.js" > /dev/null
+          compgen -G "$unpack/kb/static/assets/*.css" > /dev/null
+          diff -qr src/kb/static "$unpack/kb/static"
+          cmp LICENSE "$unpack"/*.dist-info/licenses/LICENSE
+          tar -tzf dist/*.tar.gz > "$RUNNER_TEMP/shelf-sdist.txt"
+          if grep -E '/(node_modules|\.venv|__pycache__|\.pytest_cache|test-results|playwright-report|dist|artifacts|\.git)(/|$)|\.pyc$' "$RUNNER_TEMP/shelf-sdist.txt"; then
+            echo "Unexpected development files in sdist" >&2
+            exit 1
+          fi

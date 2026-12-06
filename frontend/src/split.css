@@ -1,0 +1,20 @@
+.split-layout { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; isolation: isolate; }
+.split-pane { position: absolute; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+.split-divider { --mouse-hit-size: 10px; position: absolute; z-index: 1; }
+.split-divider[aria-orientation="vertical"] { transform: translateX(-50%); }
+.split-divider[aria-orientation="horizontal"] { --paint-offset: -1px; transform: translateY(-50%); }
+/* Sidebar borders already paint their resting seams. Split panes need their own line. */
+.split-divider::before { content: ''; position: absolute; background: var(--line); }
+.split-divider[aria-orientation="vertical"]::before { inset: 0 auto 0 50%; width: 1px; }
+.split-divider[aria-orientation="horizontal"]::before { inset: calc(50% - 1px) 0 auto; height: 1px; }
+.split-pane > main { overscroll-behavior: contain; }
+.split-indicator { position: fixed; z-index: 20; pointer-events: none; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); border-radius: 4px; }
+.split-pane .tab-link { touch-action: none; }
+
+.split-pane { container-type: inline-size; }
+@container (max-width: 430px) {
+  .split-pane .page-layout { padding-inline: 10px; }
+  .split-pane :is(.page-toolbar, .editor-toolbar, .editor-actions, .page-facts) { flex-wrap: wrap; }
+  .split-pane .reading-column { min-width: 0; }
+}
+.tab-actions-dialog button { display: block; width: 100%; text-align: left; }

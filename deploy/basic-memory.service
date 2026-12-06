@@ -1,0 +1,17 @@
+[Unit]
+Description=Basic Memory for Shelf
+
+[Service]
+WorkingDirectory=%h/shelf-notes
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment=BASIC_MEMORY_AUTO_UPDATE=false
+Environment=BASIC_MEMORY_SEMANTIC_EMBEDDING_THREADS=2
+Environment=OMP_NUM_THREADS=2
+ExecStart=%h/.local/bin/bm mcp --transport streamable-http --host 127.0.0.1 --port 8766 --project shelf-demo
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
