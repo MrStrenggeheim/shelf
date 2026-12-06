@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-kb"
-version = "0.9.21"
+version = "0.9.22"
 description = "Shelf Markdown knowledge browser, editor and shared CLI checker for Basic Memory"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"

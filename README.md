@@ -12,7 +12,7 @@ The browser and the `kb` command use the same checks for metadata, links and pag
 Install the wheel with uv and Python 3.12 or newer:
 
 ```sh
-uv tool install https://github.com/MrStrenggeheim/shelf/releases/download/v0.9.21/agent_kb-0.9.21-py3-none-any.whl
+uv tool install https://github.com/MrStrenggeheim/shelf/releases/download/v0.9.22/agent_kb-0.9.22-py3-none-any.whl
 ```
 
 The wheel includes the browser assets and installs the `kb` command.
@@ -28,7 +28,7 @@ From a source checkout, use Python 3.12 or newer, uv, and Node.js 22.12 or newer
 uv build --wheel --out-dir dist
 ```
 
-Install the wheel printed by the build with `uv tool install dist/agent_kb-0.9.21-py3-none-any.whl`.
+Install the wheel printed by the build with `uv tool install dist/agent_kb-0.9.22-py3-none-any.whl`.
 
 ## Develop
 
