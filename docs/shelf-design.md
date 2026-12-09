@@ -26,6 +26,10 @@ Keep reading content in one column and use drawers at widths of 900 px or less.
 
 ## Tabs and sidebar movement
 
+Following a note link replaces the page in its pane’s selected tab. Back and Forward retrace the visit.
+Middle-click opens a background Shelf tab. The link menu offers Open in new tab, Open in split view and Copy link.
+Middle-clicking a tab header closes that tab.
+
 During a reorder, neighboring tabs or sidebar panels move aside while the pointer is still down.
 Both surfaces share the same drag behavior and respect reduced motion.
 Dragging a tab to the edge of a reading pane previews where the new pane will open.

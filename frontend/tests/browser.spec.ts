@@ -142,6 +142,11 @@ async function viewMode(scope: Page | Locator, mode: 'Preview' | 'Edit' | 'Sourc
   await scope.getByRole('menuitemradio', { name: mode, exact: true }).click();
 }
 
+async function openRelatedTab(page: Page) {
+  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click({ button: 'middle' });
+  await page.getByRole('navigation', { name: 'Open notes' }).getByRole('link', { name: 'Related thought' }).click();
+}
+
 async function edit(page: Page, content = 'Unpublished changes') {
   await viewMode(page, 'Source');
   const editor = page.getByRole('textbox', { name: 'Markdown source' });
@@ -212,10 +217,8 @@ test('draft survives navigation and reload, preview uses server, validation appl
     .getByRole('navigation', { name: 'Page tree' })
     .getByRole('link', { name: 'Related thought' })
     .click();
-  await page
-    .getByRole('navigation', { name: 'Open notes' })
-    .getByRole('link', { name: 'Working with ideas' })
-    .click();
+  await expect(page).toHaveURL('/notes/research/related');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Markdown source' })).toHaveText(
     'Unpublished changes',
   );
@@ -516,10 +519,8 @@ test('external changes invalidate cached notes on next navigation', async ({ pag
   );
   await page.clock.fastForward(11000);
   await expect(page.locator('#notice')).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Open notes' })
-    .getByRole('link', { name: 'Working with ideas' })
-    .click();
+  await expect(page).toHaveURL('/notes/research/related');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('#article')).toHaveText('Fresh server content');
 });
 
@@ -543,16 +544,57 @@ test('compact full-width chrome centers search above all three panes', async ({ 
   expect(await page.locator('#article').evaluate(e => getComputedStyle(e).fontFamily)).not.toContain('Georgia');
 });
 
-test('window back and forward follow actual note navigation', async ({ page }) => {
+test('plain note navigation and Back and Forward reuse the same Shelf tab', async ({ page }) => {
   await mock(page);
   await page.goto('/notes/research/ideas');
+  const tabs = page.locator('#tabs .tab-link');
+  await expect(tabs).toHaveText(['Working with ideas']);
+  const id = (await tabs.getAttribute('data-tab-id'))!;
+  async function expectTab(title: string) {
+    await expect(tabs).toHaveText([title]);
+    await expect(tabs).toHaveAttribute('data-tab-id', id);
+    await expect(page.locator('.page-header h1')).toHaveText(title);
+  }
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeDisabled();
   await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
   await expect(page).toHaveURL('/notes/research/related');
+  await expectTab('Related thought');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL('/notes/research/ideas');
+  await expectTab('Working with ideas');
   await page.getByRole('button', { name: 'Forward', exact: true }).click();
   await expect(page).toHaveURL('/notes/research/related');
+  await expectTab('Related thought');
+});
+
+test('middle-clicking an article link opens a background Shelf tab', async ({ page, context }) => {
+  await mock(page);
+  await page.goto('/notes/research/ideas');
+  await page.locator('#article').getByRole('link', { name: 'related thought' }).click({ button: 'middle' });
+  await expect(page.locator('#tabs .tab-link')).toHaveText(['Working with ideas', 'Related thought']);
+  await expect(page.locator('#tabs [aria-current="page"]')).toHaveText('Working with ideas');
+  await expect(page.locator('.page-header h1')).toHaveText('Working with ideas');
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeDisabled();
+  await expect(page).toHaveURL('/notes/research/ideas');
+  expect(context.pages()).toHaveLength(1);
+});
+
+test('a note link context menu copies the destination and opens a Shelf tab', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mock(page);
+  await page.goto('/notes/research/ideas');
+  const target = page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' });
+  await target.click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Link actions' });
+  await menu.getByRole('menuitem', { name: 'Copy link', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/notes/research/related', page.url()).href);
+  await expect(page.locator('#tabs .tab-link')).toHaveText(['Working with ideas']);
+  await target.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Open in new tab', exact: true }).click();
+  await expect(page.locator('#tabs .tab-link')).toHaveText(['Working with ideas', 'Related thought']);
+  await expect(page.locator('#tabs [aria-current="page"]')).toHaveText('Working with ideas');
+  await expect(page).toHaveURL('/notes/research/ideas');
+  expect(context.pages()).toHaveLength(1);
 });
 
 test('pane toggles persist and ignore the retired swap preference', async ({ page }) => {
@@ -976,7 +1018,7 @@ test('sidebar drag snaps near responsive defaults', async ({ page }) => {
 test('middle click closes only the pointed KB tab without opening a browser tab', async ({ page, context }) => {
   await mock(page);
   await page.goto('/notes/research/ideas');
-  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
+  await openRelatedTab(page);
   const tabs = page.getByRole('navigation', { name: 'Open notes' });
   await tabs.getByRole('link', { name: 'Working with ideas' }).click({ button: 'middle' });
   await expect(tabs.getByRole('link', { name: 'Working with ideas' })).toHaveCount(0);
@@ -990,7 +1032,7 @@ test('middle click closes only the pointed KB tab without opening a browser tab'
 test('delivered tab shortcuts close, restore and navigate while preserving drafts', async ({ page }) => {
   await mock(page);
   await page.goto('/notes/research/ideas');
-  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
+  await openRelatedTab(page);
   await edit(page, 'Preserve this draft');
   await page.keyboard.press('Control+w');
   await expect(page).toHaveURL('/notes/research/ideas');
@@ -1054,7 +1096,7 @@ test('dragging a tab before its neighbor preserves the new order across reload',
   await mock(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/notes/research/ideas');
-  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
+  await openRelatedTab(page);
   const tabs = page.getByRole('navigation', { name: 'Open notes' });
   const links = tabs.getByRole('link');
   await expect(links).toHaveText(['Working with ideas', 'Related thought']);
@@ -1074,7 +1116,7 @@ test('dropping a tab on the right reading edge shows both notes side by side', a
   await page.goto('/notes/research/ideas');
   const draft = 'Keep this unsaved idea through the split';
   await edit(page, draft);
-  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
+  await openRelatedTab(page);
   await expect(page.locator('.page-header h1')).toHaveText('Related thought');
   const reader = page.locator('#main');
   const bounds = (await reader.boundingBox())!;
@@ -1122,6 +1164,56 @@ async function splitPane(page: Page, pane: Locator, edge: 'right' | 'bottom') {
 async function fixedPane(pane: Locator) {
   return pane.page().locator(`.split-pane[data-pane-id="${await pane.getAttribute('data-pane-id')}"]`);
 }
+
+test('Open in split view keeps the source visible alongside the linked note', async ({ page }) => {
+  await mock(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/notes/research/ideas');
+  await page.locator('#article').getByRole('link', { name: 'related thought' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Open in split view' }).click();
+  const panes = page.locator('.split-pane');
+  await expect(panes).toHaveCount(2);
+  await expect(panes.first().locator('.page-header h1')).toHaveText('Working with ideas');
+  await expect(panes.last().locator('.page-header h1')).toHaveText('Related thought');
+});
+
+test('keyboard users can open a Search result in split view', async ({ page }) => {
+  await mock(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/notes/research/ideas');
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Search Shelf' });
+  await dialog.getByRole('searchbox').fill('Related thought');
+  const result = dialog.getByRole('navigation', { name: 'Search results' }).getByRole('link', { name: /Related thought/ });
+  await expect(result).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(result).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await expect(dialog.getByRole('menuitem', { name: 'Open in new tab' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('menuitem', { name: 'Open in split view' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.split-pane .page-header h1')).toHaveText(['Working with ideas', 'Related thought']);
+});
+
+test('note link gestures use the originating split pane', async ({ page }) => {
+  await mock(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/notes/research/ideas');
+  const left = await fixedPane(page.locator('.split-pane'));
+  const right = await splitPane(page, left, 'right');
+  await right.locator('.page-header h1').click();
+  await left.locator('article').getByRole('link', { name: 'related thought' }).click({ button: 'middle' });
+  await expect(left.locator('.tab-link')).toHaveText(['Working with ideas', 'Related thought']);
+  await expect(left.locator('.page-header h1')).toHaveText('Working with ideas');
+  await expect(right.locator('.tab-link')).toHaveText(['Working with ideas']);
+  await right.locator('article').getByRole('link', { name: 'related thought' }).click();
+  await expect(right.locator('.tab-link')).toHaveText(['Related thought']);
+  await expect(right.locator('.page-header h1')).toHaveText('Related thought');
+  await expect(left.locator('.page-header h1')).toHaveText('Working with ideas');
+});
 
 const fieldNote = {
   ...note('field/observations.md', 'Field observations'),
@@ -2095,7 +2187,7 @@ test('pages retain their reading position and disclosures across tabs, history a
     await expect.poll(() => page.locator('#main').evaluate(node => Math.round(node.scrollTop))).toBe(top);
   };
   await scroll(1600);
-  await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
+  await openRelatedTab(page);
   await expect(page.locator('.page-header h1')).toHaveText('Related thought');
   await expect(page.locator('#main')).toHaveJSProperty('scrollTop', 0);
   await scroll(700);
@@ -2128,7 +2220,7 @@ test('restoration waits for late content but explicit heading links take priorit
   await page.locator('#main').evaluate(node => { node.scrollTop = 1700; });
   await page.getByRole('navigation', { name: 'Page tree' }).getByRole('link', { name: 'Related thought' }).click();
   await expect(page.locator('.page-header h1')).toHaveText('Related thought');
-  await page.locator('#tabs').getByRole('link', { name: 'Working with ideas' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('#main')).toHaveJSProperty('scrollTop', 1700);
   const anchor = await page.locator('#article > *').evaluateAll(nodes => {
     const top = document.querySelector('#main')!.getBoundingClientRect().top;

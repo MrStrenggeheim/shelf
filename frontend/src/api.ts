@@ -100,11 +100,11 @@ export const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
   api<T>(path, { method: 'POST', body: JSON.stringify(body), signal });
 export const noteUrl = (path: string) =>
   appUrl('/notes/') + path.replace(/\.md$/i, '').split('/').map(encodeURIComponent).join('/');
-export function pathFromUrl(): string | null {
-  if (location.pathname === appUrl('/')) return 'index.md';
-  if (!location.pathname.startsWith(appUrl('/notes/'))) return null;
+export function pathFromUrl(url: Location | URL = location): string | null {
+  if (url.pathname === appUrl('/')) return 'index.md';
+  if (!url.pathname.startsWith(appUrl('/notes/'))) return null;
   try {
-    const path = location.pathname.slice(basePath.length + 7).split('/').map(decodeURIComponent).join('/');
+    const path = url.pathname.slice(basePath.length + 7).split('/').map(decodeURIComponent).join('/');
     if (
       !path ||
       path.split('/').some((part) => !part || part === '.' || part === '..') ||

@@ -63,7 +63,7 @@ export function initializeSearch(suggestions: () => SearchResult[]) {
       open.href = noteUrl(result.path); open.append(icon(ArrowUpRight)); toolbar.append(open);
       const article = el('article', 'prose search-page');
       preview.replaceChildren(toolbar, article);
-      renderSearchPage(article, note.html, input.value.trim());
+      renderSearchPage(article, note.html, input.value.trim(), noteUrl(result.path));
       const firstMatch = article.querySelector<HTMLElement>('mark');
       if (firstMatch) preview.scrollTop = Math.max(0, firstMatch.getBoundingClientRect().top - preview.getBoundingClientRect().top - 80);
     } catch (error) {

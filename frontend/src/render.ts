@@ -98,7 +98,7 @@ export function htmlInto(container: HTMLElement, html: string) {
       link.classList.add('citation-number');
     }
     if (link.origin !== location.origin) {
-      link.target = '_blank';
+      link.removeAttribute('target');
       link.rel = 'noopener noreferrer';
     }
   });

@@ -43,7 +43,7 @@ export function appendMatchExcerpt(container: HTMLElement, text: string, query: 
   else container.textContent = excerpt;
 }
 
-export function renderSearchPage(container: HTMLElement, html: string, query: string) {
+export function renderSearchPage(container: HTMLElement, html: string, query: string, pageUrl: string) {
   htmlInto(container, html);
   // Preview headings must not shadow the open document's anchors.
   const prefix = `search-page-${++previewId}-`;
@@ -56,7 +56,7 @@ export function renderSearchPage(container: HTMLElement, html: string, query: st
     try { fragment = decodeURIComponent(link.hash.slice(1)); } catch { return; }
     const target = ids.get(fragment);
     if (!target) return;
-    link.href = `#${target}`;
+    link.href = pageUrl + link.hash;
     link.onclick = event => {
       event.preventDefault(); event.stopPropagation();
       const destination = container.querySelector<HTMLElement>(`[id="${CSS.escape(target)}"]`);

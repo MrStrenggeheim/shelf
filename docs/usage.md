@@ -112,7 +112,13 @@ Additional page/folder excess returns CLI exit 1 until restructured or acknowled
 
 ## Reading positions
 
-The viewer remembers its last 100 page/mode positions and expanded reading disclosures locally in the browser. Navigation captures the outgoing position before clearing the page. Restore runs after mounting the destination; a resize observer corrects late math, diagrams and images until the reader interacts. Explicit heading navigation takes priority. Preview, Edit and Source have separate positions; tabs showing the same page/mode share its reading position. Sidebars and search previews keep their independent scroll containers.
+Click a note link to follow it in the current tab. Back and Forward retrace the visit.
+Middle-click a link to open a background Shelf tab in the same pane.
+Right-click a note link or press Shift+F10 on it to open it in a new tab, open it in a split view, or copy its address.
+Middle-clicking a tab header closes that tab.
+
+Shelf remembers up to 100 reading positions and expanded disclosures, keyed by tab, note and mode.
+An explicit heading link takes priority when restoring a page.
 
 ## Citing sources
 

@@ -14,6 +14,17 @@ const stored = read<Record<string, Position>>('page-positions', {});
 const positions = new Map(Object.entries(stored && typeof stored === 'object' ? stored : {})
     .filter(([, value]) => value && Number.isFinite(value.top) && value.top >= 0));
 
+export function migrateTabPositions(tabs: { id: string; path: string }[]) {
+  for (const { id, path } of tabs) for (const mode of ['read', 'edit', 'source']) {
+    const old = id + ':' + mode;
+    const position = positions.get(old);
+    if (position) {
+      positions.set(id + ':' + path + ':' + mode, position);
+      positions.delete(old);
+    }
+  }
+}
+
 /** Persist the page scroller independently of tabs, sidebars and search previews. */
 export function initializePageView(scroller: HTMLElement, page: HTMLElement) {
   let key = '';

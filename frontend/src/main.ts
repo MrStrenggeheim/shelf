@@ -6,7 +6,7 @@ import { initializePwa } from './pwa';
 import { initializeSidebarResize } from './sidebars';
 import { initializePanels } from './panels';
 import { initializeSearch } from './search';
-import { initializePageView } from './page-view';
+import { initializePageView, migrateTabPositions } from './page-view';
 import {
   Search,
   PanelLeft,
@@ -38,7 +38,7 @@ import {
   Copy,
 } from 'lucide';
 import { el, icon, button, dismissOnBackdrop } from './ui';
-import { api, post, ApiError, noteUrl, pathFromUrl, generated, titleFor, appUrl, basePath } from './api';
+import { api, post, ApiError, noteUrl, pathFromUrl, generated, titleFor, appUrl } from './api';
 import type {
   Note,
   TreeNode,
@@ -49,6 +49,7 @@ import type {
   Graph,
 } from './api';
 import { read, write, storageFailure } from './storage';
+import { openLinkMenu } from './link-menu';
 import type { Draft } from './storage';
 import { htmlInto, updateFigureTheme } from './render';
 import type { EditorView } from '@codemirror/view';
@@ -150,6 +151,7 @@ const legacyTabs: OpenTab[] = (Array.isArray(savedTabs) ? savedTabs : []).flatMa
 });
 let activeTabId = read<string>('active-tab', '');
 const split = createSplit(legacyTabs, activeTabId);
+migrateTabPositions(split.all());
 const closedTabs: { tab: OpenTab; index: number; paneId: string }[] = [];
 let favorites = read<string[]>('favorites', []).filter((path) => typeof path === 'string');
 let expanded = new Set(read<string[]>('expanded', []));
@@ -650,10 +652,10 @@ async function navigate(path: string, push = true, refresh = false, tabId?: stri
   }
   const previousTabId = activeTabId;
   const tabs = pane.tabs;
-  let tab = tabId ? split.all().find(tab => tab.id === tabId)
-    : tabs.find(tab => tab.id === activeTabId && tab.path === path) || tabs.find(tab => tab.path === path);
+  let tab = tabId ? split.all().find(tab => tab.id === tabId) : tabs.find(tab => tab.id === pane.selected);
   if (!tab) { tab = { id: crypto.randomUUID(), path }; tabs.push(tab); }
-  if (tab.path !== path) { delete tab.fragment; delete tab.mode; }
+  const openingPage = pages.get(tab.id)?.path !== path;
+  if (tab.path !== path) { delete tab.fragment; delete tab.mode; delete tab.scroll; }
   tab.path = path;
   activeTabId = tab.id;
   currentPath = path;
@@ -687,7 +689,7 @@ async function navigate(path: string, push = true, refresh = false, tabId?: stri
   await (refresh ? page.load(true) : page.ready);
   if (activeTabId === tab.id) {
     page.sharedChrome();
-    if (pageFragment && (hash !== undefined || !push)) page.fragment(pageFragment);
+    if (pageFragment && (hash !== undefined || !push || openingPage)) page.fragment(pageFragment);
   }
 }
 function message(error: unknown) {
@@ -732,7 +734,7 @@ function sourcesPanel(value: unknown): HTMLElement | null {
     const resource = String(record.resource || source);
     const label = String(record.title || resource);
     if (/^https?:\/\//i.test(resource)) {
-      const a = el('a', '', label); a.href = resource; a.target = '_blank'; a.rel = 'noopener noreferrer'; item.append(a);
+      const a = el('a', '', label); a.href = resource; a.rel = 'noopener noreferrer'; item.append(a);
     } else item.append(el('span', '', label));
     if (record.title && resource !== label) item.append(el('code', 'source-resource', resource));
     list.append(item);
@@ -758,7 +760,6 @@ function metadataPanel(metadata: Record<string, unknown>) {
       if (typeof item === 'string' && /^https?:\/\//i.test(item)) {
         const a = el('a', '', item);
         a.href = item;
-        a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.append(icon(ArrowUpRight));
         row.append(a);
@@ -1109,7 +1110,7 @@ function createPanePage(tab: OpenTab) {
     if (mode !== 'read') void mountEditor(focusEditor);
     if (mode === 'read' && dirty(path)) void preview();
     updateEditorStatus();
-    pageView.show(`${tab.id}:${mode}`, '', `${path}:${mode}`, mode === 'read' ? tab.scroll : undefined);
+    pageView.show(`${tab.id}:${path}:${mode}`, '', `${path}:${mode}`, mode === 'read' ? tab.scroll : undefined);
     delete tab.scroll;
   }
   function renderOutline(toc: Heading[]) {
@@ -1213,7 +1214,7 @@ function createPanePage(tab: OpenTab) {
         editor = createEditor($('editor'), editableContent(), changed, () => { void save(); }, !generated(path));
         if (shouldFocus()) editor.focus();
       }
-      pageView.show(`${tab.id}:${mode}`, '', `${path}:${mode}`);
+      pageView.show(`${tab.id}:${path}:${mode}`, '', `${path}:${mode}`);
     } catch (error) {
       if (version === editorVersion) showPageError(`Editor could not load. ${message(error)}`);
     }
@@ -1281,7 +1282,7 @@ function createPanePage(tab: OpenTab) {
         renderArticle(article, result.html);
         toc = result.toc;
         scopeIds();
-        pageView.show(`${tab.id}:${mode}`, '', `${path}:${mode}`);
+        pageView.show(`${tab.id}:${path}:${mode}`, '', `${path}:${mode}`);
         if (isFocused()) renderOutline(toc);
         const mobileOutline = main.querySelector('.mobile-outline nav');
         mobileOutline?.replaceWith(outlineNav(result.toc, 'Mobile page outline'));
@@ -1487,7 +1488,7 @@ function createPanePage(tab: OpenTab) {
       renderDiagnostics(items, $('diagnostics'));
     },
     updateEditorStatus: updateStatus, sharedChrome, showExternalChange, save,
-    fragment(hash: string) { pageView.show(`${tab.id}:${mode}`, hash); },
+    fragment(hash: string) { pageView.show(`${tab.id}:${path}:${mode}`, hash); },
     themeChanged() { if (mode === 'read') renderPage(); },
   };
 }
@@ -1555,7 +1556,9 @@ $('new-form').onsubmit = (event) => {
   };
   write('drafts', drafts);
   $<HTMLDialogElement>('new-dialog').close();
-  void navigate(path);
+  const tab = { id: crypto.randomUUID(), path };
+  split.focused().tabs.push(tab);
+  void navigate(path, true, false, tab.id);
 };
 document.addEventListener('click', event => {
   for (const popup of document.querySelectorAll<HTMLDetailsElement>('.pane-menu[open], .metadata-panel[open]')) {
@@ -1564,46 +1567,62 @@ document.addEventListener('click', event => {
     if ((!owner || !origin || owner === origin) && !popup.contains(event.target as Node)) popup.open = false;
   }
 }, { capture: true });
-document.addEventListener('click', (event) => {
+function noteLink(event: Event) {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('.rich-editor, [download]')) return;
+  const element = target.closest<HTMLElement>('a[href], .graph-node[data-note-path]');
+  if (!element) return;
+  const href = element.dataset.notePath ? noteUrl(element.dataset.notePath) : element.getAttribute('href');
+  if (!href || href.startsWith('#')) return;
+  const url = new URL(href, location.href);
+  if (url.origin !== location.origin || !(url.pathname === appUrl('/') || url.pathname.startsWith(appUrl('/notes/')))) return;
+  const pane = split.panes().find(p => p.id === element.closest<HTMLElement>('.split-pane')?.dataset.paneId) ?? split.focused();
+  return { element, url, pane, path: pathFromUrl(url) };
+}
+function openBackgroundTab(path: string, hash: string, pane: Pane) {
+  const index = pane.tabs.findIndex(tab => tab.id === pane.selected);
+  pane.tabs.splice(index + 1, 0, { id: crypto.randomUUID(), path, fragment: hash });
+  renderTabs();
+}
+document.addEventListener('click', event => {
   const target = event.target as Element;
-  const a = target.closest<HTMLAnchorElement>('a');
-  if (a && target.closest('.rich-editor')) { event.preventDefault(); return; }
-  if (
-    !a ||
-    event.defaultPrevented ||
-    event.button ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    a.target === '_blank' ||
-    a.hasAttribute('download')
-  )
-    return;
-  const url = new URL(a.href, location.href);
-  if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith(appUrl('/notes/')) || url.pathname === appUrl('/')) {
-    event.preventDefault();
-    let path: string;
-    try {
-      path =
-        url.pathname === appUrl('/')
-          ? 'index.md'
-          : url.pathname.slice(basePath.length + 7).split('/').map(decodeURIComponent).join('/');
-      if (!path.endsWith('.md')) path += '.md';
-      if (
-        path.split('/').some((part) => !part || part === '.' || part === '..') ||
-        /[\\\x00-\x1f]/.test(path)
-      )
-        throw new Error();
-    } catch {
-      toast('This note link has an invalid path.');
-      return;
-    }
-    search.close();
-    const pane = split.panes().find(p => p.id === a.closest<HTMLElement>('.split-pane')?.dataset.paneId);
-    void navigate(path, true, false, a.dataset.tabId, a.dataset.tabId ? undefined : url.hash, pane);
-  }
+  if (target.closest('.rich-editor a')) { event.preventDefault(); return; }
+  if (event.defaultPrevented || event.button || target.closest('.graph-node')) return;
+  const link = noteLink(event);
+  if (!link) return;
+  event.preventDefault();
+  if (!link.path) { toast('This note link has an invalid path.'); return; }
+  search.close();
+  const id = link.element.dataset.tabId;
+  void navigate(link.path, true, false, id, id ? undefined : link.url.hash, link.pane);
+});
+document.addEventListener('auxclick', event => {
+  if (event.button !== 1 || event.defaultPrevented) return;
+  const link = noteLink(event);
+  if (!link || link.element.closest('.tab')) return;
+  event.preventDefault();
+  if (link.path) openBackgroundTab(link.path, link.url.hash, link.pane);
+});
+function showNoteLinkMenu(event: MouseEvent | KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  const link = noteLink(event);
+  if (!link || !link.path || link.element.closest('.tab')) return;
+  event.preventDefault();
+  const { path, url, pane } = link;
+  openLinkMenu(link.element, event, [
+    {label: 'Open in new tab', run: () => openBackgroundTab(path, url.hash, pane)},
+    {label: 'Open in split view', run: () => {
+      search.close();
+      const tab = { id: crypto.randomUUID(), path, fragment: url.hash };
+      pane.tabs.push(tab);
+      splitView.move(tab.id, pane, matchMedia('(max-width: 600px)').matches ? 'bottom' : 'right');
+    }},
+    {label: 'Copy link', run: () => void copyText(url.href, 'Link copied.')},
+  ]);
+}
+document.addEventListener('contextmenu', showNoteLinkMenu);
+document.addEventListener('keydown', event => {
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) showNoteLinkMenu(event);
 });
 document.addEventListener('keydown', (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {

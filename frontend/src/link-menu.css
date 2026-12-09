@@ -1,0 +1,31 @@
+.link-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.link-menu button {
+  display: flex;
+  width: 100%;
+  min-height: var(--row-height);
+  justify-content: flex-start;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-ui);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.link-menu button:focus-visible {
+  background: var(--hover);
+  outline-offset: -2px;
+}

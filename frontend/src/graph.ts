@@ -150,6 +150,7 @@ export function mountGraph(
       class: `graph-node${node.id === currentPath ? ' graph-node-current' : ''}`,
     });
     const title = element('title');
+    group.dataset.notePath = node.id;
     title.textContent = `${node.title || node.id}\n${node.id}`;
     const hit = element('circle', { r: '18', class: 'graph-hit', 'aria-hidden': 'true' });
     const dot = element('circle', {
